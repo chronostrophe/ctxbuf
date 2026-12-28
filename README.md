@@ -5,6 +5,8 @@
 [![Glama score](https://glama.ai/mcp/servers/chronostrophe/ctxbuf/badges/score.svg)](https://glama.ai/mcp/servers/chronostrophe/ctxbuf)
 [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-v0.2.2-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.chronostrophe/ctxbuf)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-chronostrophe-ctxbuf-d9a4fcc7/badge.svg)](https://www.tensorblock.co/mcp/servers/github-chronostrophe-ctxbuf-d9a4fcc7)
+
 
 A local indexed context buffer for AI coding agents.
 
