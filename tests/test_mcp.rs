@@ -284,3 +284,105 @@ fn test_mcp_spill_guard_cap_reply_and_fence_balance() {
         .count();
     assert_eq!(fence_count % 2, 0, "unbalanced code fences: {capped}");
 }
+
+#[test]
+fn test_mcp_readonly_profile_and_resources() {
+    let tmp = TempDir::new().unwrap();
+    let db_path = tmp.path().join("ro.db");
+    let bin = env!("CARGO_BIN_EXE_ctxbuf");
+    let mut child = Command::new(bin)
+        .args([
+            "--home",
+            &tmp.path().to_string_lossy(),
+            "mcp",
+            "--profile",
+            "readonly",
+        ])
+        .env("CONTEXT_MODE_DB_PATH", &db_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("failed to spawn ctxbuf readonly");
+    let mut stdin = child.stdin.take().unwrap();
+    let mut reader = BufReader::new(child.stdout.take().unwrap());
+    let send = |stdin: &mut ChildStdin, v: &Value| {
+        writeln!(stdin, "{}", serde_json::to_string(v).unwrap()).unwrap();
+        stdin.flush().unwrap();
+    };
+    let read = |reader: &mut BufReader<ChildStdout>| -> Value {
+        let mut line = String::new();
+        assert!(reader.read_line(&mut line).unwrap() > 0);
+        serde_json::from_str(line.trim()).unwrap()
+    };
+
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "protocolVersion": "2025-11-25", "rootPath": tmp.path().to_string_lossy() }
+        }),
+    );
+    let init = read(&mut reader);
+    assert!(init["result"]["capabilities"]["resources"].is_object());
+    assert_eq!(init["result"]["_meta"]["profile"], "readonly");
+
+    send(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {} }),
+    );
+    let tools = read(&mut reader)["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(!names.contains(&"ctx_execute"));
+    assert!(!names.contains(&"ctx_batch"));
+    assert!(!names.contains(&"ctx_fetch_and_index"));
+    assert!(!names.contains(&"ctx_purge"));
+    assert!(names.contains(&"ctx_search"));
+    assert!(names.contains(&"ctx_doctor"));
+
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": { "name": "ctx_execute", "arguments": { "language": "shell", "code": "echo nope" } }
+        }),
+    );
+    let blocked = read(&mut reader);
+    assert_eq!(blocked["error"]["code"], -32601);
+    assert!(
+        blocked["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("readonly")
+    );
+
+    send(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/templates/list", "params": {} }),
+    );
+    let tmpl = read(&mut reader);
+    assert!(
+        tmpl["result"]["resourceTemplates"]
+            .as_array()
+            .unwrap()
+            .len()
+            >= 3
+    );
+
+    send(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": { "uri": "ctxbuf://runs/../etc/passwd" } }),
+    );
+    let trav = read(&mut reader);
+    assert_eq!(trav["error"]["code"], -32602);
+
+    let _ = child.kill();
+    let _ = child.wait();
+}

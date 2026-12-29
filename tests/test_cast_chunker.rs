@@ -1,5 +1,6 @@
 use ctxbuf::chunker::{ChunkOptions, chunk_content};
 
+#[cfg(feature = "treesitter")]
 #[test]
 fn test_cast_chunker_preserves_functions_and_scopes_across_languages() {
     let rust_src = r#"

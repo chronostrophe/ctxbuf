@@ -1,7 +1,7 @@
-use crate::adapters::install_target;
+use crate::adapters::install_target_with_options;
 use crate::format::{apply_color_policy, color_enabled};
 use crate::handoff::build_handoff_packet;
-use crate::mcp::run_mcp_stdio;
+use crate::mcp::{McpProfile, run_mcp_stdio_with_options};
 use crate::store::ContextModeStore;
 use std::env;
 use std::ffi::OsString;
@@ -13,24 +13,29 @@ const HELP: &str = "\
 ctxbuf — local indexed context buffer for AI coding agents
 
 Usage:
-  ctxbuf [--home DIR] [mcp]                      Run stdio MCP server (default)
+  ctxbuf [--home DIR] [mcp [--profile full|readonly]]
+                                                 Run stdio MCP server (default)
   ctxbuf capture [--timeout-ms N] -- CMD [ARGS]  Run once; store full output locally
   ctxbuf recent [--json]                         List recent captured runs
-  ctxbuf show RUN [--json]                       Inspect a captured run's diagnostics
+  ctxbuf show RUN [--json | --sarif]             Inspect a captured run's diagnostics
   ctxbuf diff BEFORE AFTER [--json]              Diff recognized diagnostics between runs
   ctxbuf log RUN START [END]                     Print a 1-based line range from a run log
   ctxbuf search --run RUN TEXT [--json]          Search literal text in a captured run log
   ctxbuf search QUERY [--json]                   Search indexed workspace files
   ctxbuf index FILE                              Index a workspace text file into FTS5
-  ctxbuf checkpoint [show|set|clear]             Manage worktree resume checkpoint
+  ctxbuf checkpoint [show|clear]                 Manage worktree resume checkpoint
   ctxbuf handoff                                 Generate a compact redacted handoff packet
   ctxbuf tee-filter                              Filter noisy stdin through the secret-safe tee
-  ctxbuf bench                                   Run local indexing & search microbenchmarks
-  ctxbuf install --target <claude|codex|gemini>  Wire ctxbuf MCP config into a client
+  ctxbuf hook <event> [--format claude|codex|gemini]
+                                                 Permission-safe advisory hook handler
+  ctxbuf bench [--json]                          Run Loss & Recall eval ledger
+  ctxbuf install --target <claude|codex|gemini|omp> [--mcp-only]
+                                                 Wire ctxbuf MCP config (and optional hooks)
   ctxbuf --version | -V                          Print version
   ctxbuf --help | -h                             Print this help
 
 State directory: --home DIR > $CTXBUF_HOME > ~/.ctxbuf (DIR must be absolute)
+Environment: CTXBUF_PROFILE=full|readonly, CTXBUF_MAX_MCP_BYTES=8800
 ";
 
 /// Print `text` to stdout, stripping ANSI escapes when `NO_COLOR` is set
@@ -161,23 +166,51 @@ pub fn dispatch_main() -> i32 {
     };
     let home = home.as_deref();
     if args.is_empty() {
+        let state = state_dir(home).ok();
         let mut store = match open_store(home) {
             Ok(store) => store,
             Err(code) => return code,
         };
-        run_mcp_stdio(&mut store);
+        run_mcp_stdio_with_options(&mut store, McpProfile::from_env(), state.as_deref());
         return 0;
     }
 
     match args[0].as_str() {
         "mcp" => {
+            let mut profile = McpProfile::from_env();
+            let mut i = 1;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--profile" => {
+                        i += 1;
+                        if i >= args.len() {
+                            eprintln!("error: --profile requires a value (full|readonly)");
+                            return 2;
+                        }
+                        profile = match McpProfile::parse(&args[i]) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                eprintln!("error: {e}");
+                                return 2;
+                            }
+                        };
+                    }
+                    other => {
+                        eprintln!("error: unknown mcp option '{other}'");
+                        return 2;
+                    }
+                }
+                i += 1;
+            }
+            let state = state_dir(home).ok();
             let mut store = match open_store(home) {
                 Ok(store) => store,
                 Err(code) => return code,
             };
-            run_mcp_stdio(&mut store);
+            run_mcp_stdio_with_options(&mut store, profile, state.as_deref());
             0
         }
+        "hook" => crate::hook::dispatch(&args[1..], home),
         "--version" | "-V" | "-v" | "version" => {
             println_stdout(&format!("ctxbuf {VERSION}"));
             0
@@ -191,16 +224,20 @@ pub fn dispatch_main() -> i32 {
         }
         "install" => {
             let mut target = String::new();
+            let mut mcp_only = false;
             let mut i = 1;
             while i < args.len() {
                 match args[i].as_str() {
                     "--target" | "-t" => {
                         i += 1;
                         if i >= args.len() {
-                            eprintln!("error: --target requires a value (claude|codex|gemini)");
+                            eprintln!("error: --target requires a value (claude|codex|gemini|omp)");
                             return 2;
                         }
                         target = args[i].clone();
+                    }
+                    "--mcp-only" => {
+                        mcp_only = true;
                     }
                     other => {
                         eprintln!("error: unknown option '{other}'");
@@ -210,7 +247,7 @@ pub fn dispatch_main() -> i32 {
                 i += 1;
             }
             if target.is_empty() {
-                eprintln!("error: specify --target <claude|codex|gemini>");
+                eprintln!("error: specify --target <claude|codex|gemini|omp>");
                 return 2;
             }
             let user_home = match home_dir() {
@@ -227,7 +264,7 @@ pub fn dispatch_main() -> i32 {
                     return 1;
                 }
             };
-            match install_target(&target, &user_home, &bin) {
+            match install_target_with_options(&target, &user_home, &bin, mcp_only) {
                 Ok(files) => {
                     for f in files {
                         println_stdout(&format!("updated: {f}"));

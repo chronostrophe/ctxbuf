@@ -25,8 +25,10 @@ Areas where focused PRs are especially welcome:
 - Shell completions (`bash`, `zsh`, `fish`, `powershell`)
 - Packaging (`Formula` for Homebrew, `winget`, Nix flake, AUR)
 - Additional MCP client adapters (`Cursor`, `Zed`, `Continue`)
-- Additional diagnostic parsers in `src/diag.rs` (e.g. `pytest`, `mypy`, `tsc`, `go test`, `eslint`)
-- Cross-OS hook wrappers (clean opt-in hooks for Claude Code, Codex, Gemini CLI)
+- Additional diagnostic parsers in `src/parsers/` (see [docs/adding-a-parser.md](docs/adding-a-parser.md) — `go test`, `mypy`, `eslint`/`biome`, `dotnet`, `maven`/`gradle`, `xcodebuild`)
+- Regression & fuzzing corpora (top-level setup crashes, redaction bypasses, IPI red-team fixtures)
+- Scale reports on real OSS repos (`ctxbuf bench --json` + cold/warm indexing numbers)
+- Cross-OS hook wrappers (clean opt-in advisory hooks for Claude Code, Codex, Gemini CLI)
 - Additional extractors and regression tests under `tests/`
 
 ## Pull Request Guidelines

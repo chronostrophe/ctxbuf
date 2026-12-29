@@ -1,0 +1,9 @@
+============================= test session starts ==============================
+collecting ... collected 0 items / 1 error
+
+==================================== ERRORS ====================================
+____________________ ERROR collecting tests/test_billing.py ____________________
+ImportError while importing test module 'tests/test_billing.py'.
+E   ModuleNotFoundError: No module named 'stripe_mock'
+=========================== short test summary info ============================
+ERROR tests/test_billing.py

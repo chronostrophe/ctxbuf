@@ -1,4 +1,4 @@
-use ctxbuf::adapters::install_target;
+use ctxbuf::adapters::{install_target, install_target_with_options};
 use std::fs;
 use tempfile::tempdir;
 
@@ -30,4 +30,16 @@ fn test_cross_agent_adapters_preserve_existing_entries_and_create_backups() {
 
     let codex_toml = fs::read_to_string(home.join(".codex").join("config.toml")).unwrap();
     assert!(codex_toml.contains("[mcp_servers.ctxbuf]"));
+}
+
+#[test]
+fn test_install_mcp_only_skips_hooks() {
+    let dir = tempdir().unwrap();
+    let home = dir.path();
+    let bin = home.join("ctxbuf.exe");
+
+    let touched = install_target_with_options("claude", home, &bin, true).unwrap();
+    assert_eq!(touched.len(), 1);
+    assert!(home.join(".claude.json").is_file());
+    assert!(!home.join(".claude").join("settings.json").exists());
 }

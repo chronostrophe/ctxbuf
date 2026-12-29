@@ -60,6 +60,15 @@ fn upsert_hook_array(arr: &mut Vec<Value>, matcher: Option<&str>, cmd: &str, tim
 }
 
 pub fn install_target(target: &str, home: &Path, bin_path: &Path) -> Result<Vec<String>, String> {
+    install_target_with_options(target, home, bin_path, false)
+}
+
+pub fn install_target_with_options(
+    target: &str,
+    home: &Path,
+    bin_path: &Path,
+    mcp_only: bool,
+) -> Result<Vec<String>, String> {
     let bin_str = bin_path.to_string_lossy().replace('\\', "/");
     let quoted_bin = format!("\"{}\"", bin_path.to_string_lossy());
     let mut touched = Vec::new();
@@ -77,53 +86,55 @@ pub fn install_target(target: &str, home: &Path, bin_path: &Path) -> Result<Vec<
             .map_err(|e| e.to_string())?;
             touched.push(claude_json.to_string_lossy().into_owned());
 
-            let settings = home.join(".claude").join("settings.json");
-            if let Some(p) = settings.parent() {
-                let _ = fs::create_dir_all(p);
-            }
-            backup_file(&settings)?;
-            let mut sroot = read_json_or_empty(&settings);
-            let hooks = sroot
-                .as_object_mut()
-                .unwrap()
-                .entry("hooks")
-                .or_insert_with(|| json!({}))
-                .as_object_mut()
-                .unwrap();
-            for (ev, matcher, sub, to) in [
-                (
-                    "PreToolUse",
-                    Some("Read|Bash|Edit|Write"),
-                    "pre-tool-use",
-                    15u64,
-                ),
-                (
-                    "PostToolUse",
-                    Some("Read|Bash|Edit|Write"),
-                    "post-tool-use",
-                    5u64,
-                ),
-                ("SessionStart", None, "session-start", 10u64),
-                ("Stop", None, "stop", 5u64),
-            ] {
-                let arr = hooks
-                    .entry(ev)
-                    .or_insert_with(|| json!([]))
-                    .as_array_mut()
+            if !mcp_only {
+                let settings = home.join(".claude").join("settings.json");
+                if let Some(p) = settings.parent() {
+                    let _ = fs::create_dir_all(p);
+                }
+                backup_file(&settings)?;
+                let mut sroot = read_json_or_empty(&settings);
+                let hooks = sroot
+                    .as_object_mut()
+                    .unwrap()
+                    .entry("hooks")
+                    .or_insert_with(|| json!({}))
+                    .as_object_mut()
                     .unwrap();
-                upsert_hook_array(
-                    arr,
-                    matcher,
-                    &format!("{quoted_bin} hook {sub} --format claude"),
-                    to,
-                );
+                for (ev, matcher, sub, to) in [
+                    (
+                        "PreToolUse",
+                        Some("Read|Bash|Edit|Write"),
+                        "pre-tool-use",
+                        15u64,
+                    ),
+                    (
+                        "PostToolUse",
+                        Some("Read|Bash|Edit|Write"),
+                        "post-tool-use",
+                        5u64,
+                    ),
+                    ("SessionStart", None, "session-start", 10u64),
+                    ("Stop", None, "stop", 5u64),
+                ] {
+                    let arr = hooks
+                        .entry(ev)
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .unwrap();
+                    upsert_hook_array(
+                        arr,
+                        matcher,
+                        &format!("{quoted_bin} hook {sub} --format claude"),
+                        to,
+                    );
+                }
+                crate::fs_util::write_file_atomic(
+                    &settings,
+                    (serde_json::to_string_pretty(&sroot).unwrap() + "\n").as_bytes(),
+                )
+                .map_err(|e| e.to_string())?;
+                touched.push(settings.to_string_lossy().into_owned());
             }
-            crate::fs_util::write_file_atomic(
-                &settings,
-                (serde_json::to_string_pretty(&sroot).unwrap() + "\n").as_bytes(),
-            )
-            .map_err(|e| e.to_string())?;
-            touched.push(settings.to_string_lossy().into_owned());
         }
         "codex" => {
             let cfg_toml = home.join(".codex").join("config.toml");
@@ -145,50 +156,52 @@ pub fn install_target(target: &str, home: &Path, bin_path: &Path) -> Result<Vec<
             }
             touched.push(cfg_toml.to_string_lossy().into_owned());
 
-            let hooks_json = home.join(".codex").join("hooks.json");
-            backup_file(&hooks_json)?;
-            let mut hroot = read_json_or_empty(&hooks_json);
-            let hooks = hroot
-                .as_object_mut()
-                .unwrap()
-                .entry("hooks")
-                .or_insert_with(|| json!({}))
-                .as_object_mut()
-                .unwrap();
-            for (ev, matcher, sub, to) in [
-                (
-                    "PreToolUse",
-                    Some("Read|Bash|Edit|Write"),
-                    "pre-tool-use",
-                    15u64,
-                ),
-                (
-                    "PostToolUse",
-                    Some("Read|Bash|Edit|Write"),
-                    "post-tool-use",
-                    5u64,
-                ),
-                ("SessionStart", None, "session-start", 10u64),
-                ("Stop", None, "stop", 5u64),
-            ] {
-                let arr = hooks
-                    .entry(ev)
-                    .or_insert_with(|| json!([]))
-                    .as_array_mut()
+            if !mcp_only {
+                let hooks_json = home.join(".codex").join("hooks.json");
+                backup_file(&hooks_json)?;
+                let mut hroot = read_json_or_empty(&hooks_json);
+                let hooks = hroot
+                    .as_object_mut()
+                    .unwrap()
+                    .entry("hooks")
+                    .or_insert_with(|| json!({}))
+                    .as_object_mut()
                     .unwrap();
-                upsert_hook_array(
-                    arr,
-                    matcher,
-                    &format!("{quoted_bin} hook {sub} --format codex"),
-                    to,
-                );
+                for (ev, matcher, sub, to) in [
+                    (
+                        "PreToolUse",
+                        Some("Read|Bash|Edit|Write"),
+                        "pre-tool-use",
+                        15u64,
+                    ),
+                    (
+                        "PostToolUse",
+                        Some("Read|Bash|Edit|Write"),
+                        "post-tool-use",
+                        5u64,
+                    ),
+                    ("SessionStart", None, "session-start", 10u64),
+                    ("Stop", None, "stop", 5u64),
+                ] {
+                    let arr = hooks
+                        .entry(ev)
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .unwrap();
+                    upsert_hook_array(
+                        arr,
+                        matcher,
+                        &format!("{quoted_bin} hook {sub} --format codex"),
+                        to,
+                    );
+                }
+                crate::fs_util::write_file_atomic(
+                    &hooks_json,
+                    (serde_json::to_string_pretty(&hroot).unwrap() + "\n").as_bytes(),
+                )
+                .map_err(|e| e.to_string())?;
+                touched.push(hooks_json.to_string_lossy().into_owned());
             }
-            crate::fs_util::write_file_atomic(
-                &hooks_json,
-                (serde_json::to_string_pretty(&hroot).unwrap() + "\n").as_bytes(),
-            )
-            .map_err(|e| e.to_string())?;
-            touched.push(hooks_json.to_string_lossy().into_owned());
         }
         "gemini" => {
             let settings = home.join(".gemini").join("settings.json");
@@ -198,39 +211,41 @@ pub fn install_target(target: &str, home: &Path, bin_path: &Path) -> Result<Vec<
             backup_file(&settings)?;
             let mut root = read_json_or_empty(&settings);
             upsert_mcp_entry(&mut root, &bin_str, false);
-            let hooks = root
-                .as_object_mut()
-                .unwrap()
-                .entry("hooks")
-                .or_insert_with(|| json!({}))
-                .as_object_mut()
-                .unwrap();
-            for (ev, matcher, sub, to) in [
-                (
-                    "BeforeTool",
-                    Some("read_file|run_shell_command|write_file|replace"),
-                    "pre-tool-use",
-                    15u64,
-                ),
-                (
-                    "AfterTool",
-                    Some("read_file|run_shell_command|write_file|replace"),
-                    "post-tool-use",
-                    5u64,
-                ),
-                ("SessionStart", None, "session-start", 10u64),
-            ] {
-                let arr = hooks
-                    .entry(ev)
-                    .or_insert_with(|| json!([]))
-                    .as_array_mut()
+            if !mcp_only {
+                let hooks = root
+                    .as_object_mut()
+                    .unwrap()
+                    .entry("hooks")
+                    .or_insert_with(|| json!({}))
+                    .as_object_mut()
                     .unwrap();
-                upsert_hook_array(
-                    arr,
-                    matcher,
-                    &format!("{quoted_bin} hook {sub} --format gemini"),
-                    to,
-                );
+                for (ev, matcher, sub, to) in [
+                    (
+                        "BeforeTool",
+                        Some("read_file|run_shell_command|write_file|replace"),
+                        "pre-tool-use",
+                        15u64,
+                    ),
+                    (
+                        "AfterTool",
+                        Some("read_file|run_shell_command|write_file|replace"),
+                        "post-tool-use",
+                        5u64,
+                    ),
+                    ("SessionStart", None, "session-start", 10u64),
+                ] {
+                    let arr = hooks
+                        .entry(ev)
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .unwrap();
+                    upsert_hook_array(
+                        arr,
+                        matcher,
+                        &format!("{quoted_bin} hook {sub} --format gemini"),
+                        to,
+                    );
+                }
             }
             crate::fs_util::write_file_atomic(
                 &settings,

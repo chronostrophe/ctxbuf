@@ -110,6 +110,33 @@ struct Workspace {
     state: PathBuf,
 }
 
+fn workspace_state_dir(home: &Path, cwd: &Path) -> PathBuf {
+    let root = cwd
+        .ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .unwrap_or(cwd);
+    // Fixed, stable FNV-1a (not Rust's version-dependent DefaultHasher).
+    let key =
+        root.as_os_str()
+            .as_encoded_bytes()
+            .iter()
+            .fold(0xcbf29ce484222325_u64, |hash, byte| {
+                let byte = if cfg!(windows) {
+                    byte.to_ascii_lowercase()
+                } else {
+                    *byte
+                };
+                (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+            });
+    home.join(format!("{key:016x}"))
+}
+
+pub(crate) fn workspace_runs_dir(state_home: &Path, cwd: &Path) -> Option<PathBuf> {
+    let canon_cwd = fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let runs = workspace_state_dir(state_home, &canon_cwd).join("runs");
+    runs.is_dir().then_some(runs)
+}
+
 impl Workspace {
     fn open(home: Option<&Path>) -> io::Result<Self> {
         let cwd = fs::canonicalize(std::env::current_dir()?)?;
@@ -117,22 +144,10 @@ impl Workspace {
             .ancestors()
             .find(|dir| dir.join(".git").exists())
             .unwrap_or(&cwd);
-        // Fixed, stable FNV-1a (not Rust's version-dependent DefaultHasher).
-        let key = root.as_os_str().as_encoded_bytes().iter().fold(
-            0xcbf29ce484222325_u64,
-            |hash, byte| {
-                let byte = if cfg!(windows) {
-                    byte.to_ascii_lowercase()
-                } else {
-                    *byte
-                };
-                (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-            },
-        );
         let home = crate::cli::state_dir(home).map_err(io::Error::other)?;
         Ok(Self {
             root: root.to_path_buf(),
-            state: home.join(format!("{key:016x}")),
+            state: workspace_state_dir(&home, root),
         })
     }
 
@@ -816,6 +831,15 @@ fn execute(args: &[String], home: Option<&Path>, out: &mut Report) -> WorkResult
         [cmd, id, flag] if cmd == "show" && flag == "--json" => {
             let dir = workspace.run_dir(id)?;
             show(id, &dir.join("output.log"), &load_status(&dir)?, out, true)?;
+        }
+        [cmd, id, flag] if cmd == "show" && flag == "--sarif" => {
+            let dir = workspace.run_dir(id)?;
+            let status = load_status(&dir)?;
+            let content = fs::read_to_string(dir.join("output.log")).unwrap_or_default();
+            let redacted = crate::redact::redact_secrets(&content).text;
+            let report = crate::parsers::parse_log_text(&redacted, Some(status.exit_code));
+            let sarif = crate::parsers::to_sarif(&report, id);
+            print_json(&sarif)?;
         }
         [cmd, old, new] if cmd == "diff" => diff(&workspace, old, new, out, false)?,
         [cmd, old, new, flag] if cmd == "diff" && flag == "--json" => {

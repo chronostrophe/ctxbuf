@@ -9,13 +9,23 @@
 [![Listed in Awesome MCP Servers](https://sagargupta.online/awesome-mcp-servers/badge.svg)](https://github.com/Sagargupta16/awesome-mcp-servers)
 
 
-A local indexed context buffer for AI coding agents.
+A **lossless, permission-safe, zero-lie** local context buffer for AI coding agents.
 
 `ctxbuf` sits between noisy shell commands, huge logs, source trees, and your
-agent's context window. Instead of dumping 50,000 lines straight into a prompt,
-it captures the full output once in a local SQLite WAL + `zstd` + FTS5/trigram
-store, redacts secrets, diffs recognized diagnostics across runs, and returns
-only a bounded slice.
+agent's context window. Instead of dumping 50,000 lines straight into a prompt
+— or running lossy regex proxies that silently drop setup crashes, mutate prompt
+caches, or auto-allow commands — it captures the full output once in a local
+SQLite WAL + `zstd` + FTS5/trigram store, redacts secrets, enforces a zero-lie
+failure invariant, diffs recognized diagnostics across runs, and returns only a
+bounded slice with `ctxbuf://` pointers.
+
+### Why `ctxbuf`?
+
+- **Zero-lie invariant:** Non-zero exits can **never** look green. If a parser recognizes zero diagnostics (e.g., an unusual runner crash), `ctxbuf` flags `unparsed_failure: true` and preserves the verbatim tail lines.
+- **Permission-safe hooks:** `ctxbuf hook` is strictly advisory and fail-open — it **never** emits `permissionDecision: "allow"` and never replaces failing tool output.
+- **Readonly MCP profile (`--profile readonly`):** Exposes only local read/checkpoint tools (`ctx_search`, `ctx_resume`, `ctx_stats`, `ctx_doctor`) and `ctxbuf://` resources — zero shell execution, zero outbound HTTP, zero destructive deletes.
+- **Prompt-cache-friendly pointers:** Serves immutable, secret-redacted `ctxbuf://runs/{run_id}/...` MCP resources with caching hints (`ttlMs`, `cacheScope`) instead of rewriting conversation prefixes.
+- **Single static Rust binary:** Zero Node.js/Python runtime dependencies, zero `unsafe` in clean-room modules, built for Windows/PowerShell, Linux, and macOS.
 
 ```text
 command / log / file / URL
@@ -56,14 +66,33 @@ ctxbuf log <run-id> 120 180
 ### Run as an MCP server
 
 ```sh
-ctxbuf mcp
+ctxbuf mcp                       # full profile (8 tools + ctxbuf:// resources)
+ctxbuf mcp --profile readonly    # zero-exec, zero-SSRF, zero-delete profile
 ```
 
 Or wire it into a supported client config:
 
 ```sh
-ctxbuf install --target claude   # or codex | gemini
+ctxbuf install --target claude --mcp-only   # MCP only (zero hooks)
+ctxbuf install --target claude              # MCP + advisory permission-safe hooks
+# targets: claude | codex | gemini | omp
 ```
+
+### Run the Loss & Recall eval ledger
+
+```sh
+ctxbuf bench --json
+ctxbuf show <run-id> --sarif
+```
+
+## MCP Resources
+
+| URI Template | Purpose |
+| :--- | :--- |
+| `ctxbuf://runs/{run_id}/diagnostics` | Structured diagnostics + `unparsed_failure` loss ledger (JSON) |
+| `ctxbuf://runs/{run_id}/log` | Secret-redacted bounded preview of a captured run log |
+| `ctxbuf://runs/{run_id}/lines/{start}-{end}` | 1-based line slice (max 100 lines) from a captured run |
+| `ctxbuf://worktree/checkpoint` | Current worktree resume checkpoint |
 
 ## MCP Tools
 

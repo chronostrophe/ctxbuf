@@ -141,6 +141,15 @@ pub fn tool_definitions() -> Value {
                 "properties": {
                     "reset": { "type": "boolean", "description": "Reset session statistics" }
                 }
+            },
+            "outputSchema": {
+                "type": "object",
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "rawBytes": { "type": "integer" },
+                    "returnedBytes": { "type": "integer" },
+                    "savingsPct": { "type": "number" }
+                }
             }
         },
         {
@@ -155,6 +164,13 @@ pub fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {}
+            },
+            "outputSchema": {
+                "type": "object",
+                "properties": {
+                    "status": { "type": "string" },
+                    "fts5": { "type": "boolean" }
+                }
             }
         },
         {

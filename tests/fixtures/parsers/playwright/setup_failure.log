@@ -1,0 +1,7 @@
+Running 0 tests using 1 worker
+
+Error: browserType.launch: Executable doesn't exist at /ms-playwright/chromium-1234/chrome-linux/chrome
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright Test needs to install browsers.      ║
+║ Please run: npx playwright install                         ║
+╚════════════════════════════════════════════════════════════╝

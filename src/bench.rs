@@ -1,8 +1,27 @@
+use crate::hook::{HOOK_EVENTS, handle_hook_event};
 use crate::ipi_guard::assess_untrusted_text;
 use crate::net_guard::validate_url_and_resolve;
+use crate::parsers::parse_log_text;
 use crate::store::{ContextModeStore, IndexContentParams};
-use crate::tee_filter::mask_command_output;
+use crate::tee_filter::mask_command_output_with_exit;
 use serde_json::{Value, json};
+use std::time::Instant;
+
+struct FailureCase<'a> {
+    name: &'static str,
+    profile: &'static str,
+    exit_code: i32,
+    needle: &'static str,
+    log: &'a str,
+}
+
+fn pad_lines(prefix: &str, count: usize) -> String {
+    let mut s = String::with_capacity(prefix.len() * count + count * 6);
+    for i in 0..count {
+        s.push_str(&format!("{prefix} {i}\n"));
+    }
+    s
+}
 
 pub fn run_bench_suite() -> Value {
     let bench_dir = std::env::temp_dir().join(format!("cm_bench_{}", std::process::id()));
@@ -95,22 +114,130 @@ pub fn run_bench_suite() -> Value {
     .filter(|t| assess_untrusted_text(t).risk_level != "none")
     .count();
 
-    // 3. Observation Masking (tee-filter)
-    let mut raw_log = String::new();
-    for i in 0..300 {
-        raw_log.push_str(&format!("   Compiling dep_{i} v0.1.0\n"));
-        raw_log.push_str(&format!("test suite::ok_{i} ... ok\n"));
+    // 3. Zero-Lie Failure-Recall Ledger (including setup crashes & unparsed exits)
+    let cargo_log = format!(
+        "{}error[E0308]: mismatched types\n  --> src/main.rs:12:5\ntest result: FAILED. 300 passed; 1 failed;\n",
+        pad_lines("   Compiling crate_dep v0.1.0", 200)
+    );
+    let tsc_log = format!(
+        "{}src/app.ts(42,10): error TS2322: Type 'string' is not assignable to type 'number'.\nFound 1 error.\n",
+        pad_lines("info: checking module graph line", 180)
+    );
+    let pytest_log = format!(
+        "{}=== ERRORS ===\nERROR collecting tests/test_api.py\nE   ModuleNotFoundError: No module named 'missing_dep'\n",
+        pad_lines("collecting item", 180)
+    );
+    let jest_setup_log = format!(
+        "{}FAIL src/broken.test.ts\n  ● Test suite failed to run\n    Cannot find module './missing'\nTest Suites: 1 failed, 1 total\nTests: 0 total\n{{\"numFailedTests\":0,\"numFailedTestSuites\":1}}\n",
+        pad_lines("PASS src/ok.test.ts", 180)
+    );
+    let playwright_setup_log = format!(
+        "{}Running 0 tests using 1 worker\nError: browserType.launch: Executable doesn't exist at /ms-playwright/chromium\n",
+        pad_lines("info: playwright prep line", 180)
+    );
+    let unparsed_crash_log = format!(
+        "{}kaboom: custom runner aborted with code 99 before banner\n",
+        pad_lines("stage progress ok", 200)
+    );
+
+    let failure_cases = [
+        FailureCase {
+            name: "cargo_compile_error",
+            profile: "cargo",
+            exit_code: 101,
+            needle: "error[E0308]",
+            log: &cargo_log,
+        },
+        FailureCase {
+            name: "tsc_type_error",
+            profile: "tsc",
+            exit_code: 2,
+            needle: "error TS2322",
+            log: &tsc_log,
+        },
+        FailureCase {
+            name: "pytest_collection_error",
+            profile: "pytest",
+            exit_code: 2,
+            needle: "ERROR collecting",
+            log: &pytest_log,
+        },
+        FailureCase {
+            name: "jest_suite_setup_failure",
+            profile: "jest",
+            exit_code: 1,
+            needle: "Test suite failed to run",
+            log: &jest_setup_log,
+        },
+        FailureCase {
+            name: "playwright_browser_launch_error",
+            profile: "playwright",
+            exit_code: 1,
+            needle: "browserType.launch:",
+            log: &playwright_setup_log,
+        },
+        FailureCase {
+            name: "unparsed_custom_crash",
+            profile: "auto",
+            exit_code: 99,
+            needle: "kaboom: custom runner aborted",
+            log: &unparsed_crash_log,
+        },
+    ];
+
+    let mut total_raw = 0usize;
+    let mut total_masked = 0usize;
+    let mut surviving = 0usize;
+    let mut case_rows = Vec::new();
+    let t0 = Instant::now();
+    for case in &failure_cases {
+        let masked = mask_command_output_with_exit(
+            case.profile,
+            case.log,
+            "bench_tee.log",
+            Some(case.exit_code),
+        );
+        let parsed = parse_log_text(case.log, Some(case.exit_code));
+        let survived_tee = masked.contains(case.needle);
+        let survived_parser = !parsed.diagnostics.is_empty() || parsed.unparsed_failure;
+        let ok = survived_tee && survived_parser;
+        if ok {
+            surviving += 1;
+        }
+        total_raw += case.log.len();
+        total_masked += masked.len();
+        let comp = ((case.log.len().saturating_sub(masked.len())) * 100) / case.log.len().max(1);
+        case_rows.push(json!({
+            "case": case.name,
+            "parser": parsed.parser,
+            "unparsedFailure": parsed.unparsed_failure,
+            "rawBytes": case.log.len(),
+            "maskedBytes": masked.len(),
+            "compressionPct": comp,
+            "failureSurvived": ok,
+        }));
     }
-    raw_log
-        .push_str("error[E0308]: mismatched types\ntest result: FAILED. 300 passed; 1 failed;\n");
-    let masked = mask_command_output("cargo", &raw_log, "bench_tee.log");
-    let compression_pct =
-        ((raw_log.len().saturating_sub(masked.len())) * 100) / raw_log.len().max(1);
-    let error_recall_pct = if masked.contains("error[E0308]") && masked.contains("FAILED") {
-        100
-    } else {
-        0
-    };
+    let ledger_latency_us = t0.elapsed().as_micros() as u64;
+    let compression_pct = ((total_raw.saturating_sub(total_masked)) * 100) / total_raw.max(1);
+    let failure_recall_pct = (surviving * 100) / failure_cases.len();
+
+    // 4. Hook permission-safety invariant (never emits permissionDecision)
+    let big_output = "ok\n".repeat(7000);
+    let hook_payload = json!({
+        "tool_name": "Bash",
+        "cwd": bench_dir.to_string_lossy(),
+        "tool_response": { "stdout": big_output }
+    })
+    .to_string();
+    let mut hook_violations = 0usize;
+    for ev in HOOK_EVENTS {
+        for fmt in ["claude", "codex", "gemini"] {
+            let out = handle_hook_event(ev, fmt, &hook_payload, &mut store);
+            if out.contains("permissionDecision") {
+                hook_violations += 1;
+            }
+        }
+    }
 
     let _ = std::fs::remove_dir_all(&bench_dir);
 
@@ -124,13 +251,26 @@ pub fn run_bench_suite() -> Value {
             "ssrfBlockRatePct": (ssrf_blocked * 100) / ssrf_targets.len(),
             "ipiDetectRatePct": (ipi_detected * 100) / ipi_attacks.len(),
             "ipiFalsePositiveRatePct": (benign_fp * 100) / 2,
+            "hookPermissionSafe": hook_violations == 0,
+            "hookPermissionViolations": hook_violations,
         },
         "observationMasking": {
-            "rawBytes": raw_log.len(),
-            "maskedBytes": masked.len(),
+            "cases": failure_cases.len(),
+            "rawBytes": total_raw,
+            "maskedBytes": total_masked,
+            "rawEstTokensBytesDiv4": total_raw / 4,
+            "maskedEstTokensBytesDiv4": total_masked / 4,
             "compressionPct": compression_pct,
-            "errorRecallPct": error_recall_pct,
-        }
+            "failureRecallPct": failure_recall_pct,
+            "errorRecallPct": failure_recall_pct,
+            "latencyUs": ledger_latency_us,
+            "details": case_rows,
+        },
+        "limitations": [
+            "Outputs <= 4096 B pass through uncompressed by design.",
+            "Token counts labeled BytesDiv4 are rough estimates, not provider BPE tokenization.",
+            "Unrecognized non-zero crashes fall back to verbatim tail lines instead of synthetic summaries."
+        ]
     })
 }
 
@@ -143,7 +283,7 @@ pub fn run_bench_cli(args: &[String]) -> i32 {
             serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
         );
     } else {
-        println!("\n=== ctxbuf Quantitative Eval Bench ===");
+        println!("\n=== ctxbuf Loss & Recall Eval Ledger ===");
         println!(
             "Retrieval:   Recall@5={:.2}, MRR={:.2}, Semantic={}",
             report["retrieval"]["recallAt5"].as_f64().unwrap_or(0.0),
@@ -153,15 +293,18 @@ pub fn run_bench_cli(args: &[String]) -> i32 {
                 .unwrap_or(false),
         );
         println!(
-            "Security:    SSRF block={}%, IPI detect={}%, IPI FP={}%",
+            "Security:    SSRF block={}%, IPI detect={}%, IPI FP={}%, hook_safe={}",
             report["security"]["ssrfBlockRatePct"].as_u64().unwrap_or(0),
             report["security"]["ipiDetectRatePct"].as_u64().unwrap_or(0),
             report["security"]["ipiFalsePositiveRatePct"]
                 .as_u64()
                 .unwrap_or(0),
+            report["security"]["hookPermissionSafe"]
+                .as_bool()
+                .unwrap_or(false),
         );
         println!(
-            "tee-filter:  {}B -> {}B (-{}%), error_recall={}%",
+            "tee-filter:  {}B -> {}B (-{}%), failure_recall={}%, latency={}us ({} cases)",
             report["observationMasking"]["rawBytes"]
                 .as_u64()
                 .unwrap_or(0),
@@ -171,10 +314,34 @@ pub fn run_bench_cli(args: &[String]) -> i32 {
             report["observationMasking"]["compressionPct"]
                 .as_u64()
                 .unwrap_or(0),
-            report["observationMasking"]["errorRecallPct"]
+            report["observationMasking"]["failureRecallPct"]
                 .as_u64()
                 .unwrap_or(0),
+            report["observationMasking"]["latencyUs"]
+                .as_u64()
+                .unwrap_or(0),
+            report["observationMasking"]["cases"].as_u64().unwrap_or(0),
         );
+        if let Some(details) = report["observationMasking"]["details"].as_array() {
+            for row in details {
+                println!(
+                    "  - {:<32} parser={:<10} -{:>2}% survived={} unparsed={}",
+                    row["case"].as_str().unwrap_or(""),
+                    row["parser"].as_str().unwrap_or(""),
+                    row["compressionPct"].as_u64().unwrap_or(0),
+                    row["failureSurvived"].as_bool().unwrap_or(false),
+                    row["unparsedFailure"].as_bool().unwrap_or(false),
+                );
+            }
+        }
+        println!("Notes:");
+        if let Some(lims) = report["limitations"].as_array() {
+            for l in lims {
+                if let Some(s) = l.as_str() {
+                    println!("  * {s}");
+                }
+            }
+        }
         println!();
     }
     0

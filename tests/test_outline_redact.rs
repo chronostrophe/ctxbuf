@@ -775,6 +775,7 @@ fn test_wave17_expanded_sensitive_paths_inline_reads_and_regexset() {
     assert!(mixed_res.text.contains("[REDACTED:GITHUB_TOKEN]"));
 }
 
+#[cfg(feature = "treesitter")]
 #[test]
 fn test_ast_skeleton_includes_line_ranges_and_effect_tags() {
     use ctxbuf::outline::{MAX_OUTLINE_BYTES, extract_outline};
