@@ -1,7 +1,7 @@
 {
   "identifier": "chronostrophe-ctxbuf",
   "name": "ctxbuf",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Lossless, permission-safe, zero-lie local context buffer for AI coding agents: SQLite FTS5/zstd recall, DiagnosticParser + SARIF, readonly MCP profile, ctxbuf:// resources, and secret/SSRF/IPI guards.",
   "homepage": "https://github.com/chronostrophe/ctxbuf",
   "tags": ["mcp", "rust", "sqlite", "fts5", "context", "cli", "devtools"]

@@ -6,8 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-30
+
+### Added
+- **`dotnet` diagnostic parser (`#34` by `@Prabhhx07`, closes `#27`):** `src/parsers/dotnet.rs` covering MSBuild/CSC errors & warnings, `dotnet test` / xUnit failures, restore/SDK/testhost setup errors, deduped summaries, and zero-lie non-zero exit handling with fixtures.
+- **`jvm` diagnostic parser (`#35` by `@Prabhhx07`, closes `#28`):** `src/parsers/jvm.rs` covering Maven/Surefire, Gradle, Kotlin/Java/Scala/Groovy compiler errors, dependency/plugin resolution setup errors, deduped wrappers, and zero-lie non-zero exit handling with fixtures.
+- **Pre-tag release parity gate (`scripts/check_release_parity.py`):** verifies `version` and canonical descriptions stay aligned across `Cargo.toml`, `lhm.plugin.json`, `server.json` (`<= 100`-char cap), `README.md` badge, and all 6 harness plugin manifests.
+
 ### Fixed
 - Guard against false-green summaries on non-zero exits (`#33` by `@SuNeK9`, closes `#30`): emit `UNPARSED FAILURE` marker on short unparsed failures and check `unparsed_failure` against the truncated 120-line preview so misleading `PASS (0) FAIL (0)` counters never hide real diagnostics; preserve raw whitespace on non-empty parser tail lines; add 6 integration tests (`tests/test_zero_lie.rs`) including 256 seeded UTF-8/CRLF/ANSI logs.
+
+### Changed
+- Aligned canonical project descriptions across `Cargo.toml`, `lhm.plugin.json`, `server.json` (94-char MCP Registry summary), and `plugins/antigravity/ctxbuf/plugin.json` (plus Glama and CodeTriage listings), and synced all 6 plugin manifests to the release version.
 
 ## [0.3.1] - 2026-12-29
 
