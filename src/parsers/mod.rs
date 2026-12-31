@@ -13,6 +13,7 @@ pub mod jvm;
 pub mod playwright;
 pub mod pytest;
 pub mod tsc;
+pub mod xcode;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -68,6 +69,7 @@ pub fn builtin_parsers() -> &'static [&'static dyn DiagnosticParser] {
         &pytest::PytestParser,
         &dotnet::DotnetParser,
         &jvm::JvmParser,
+        &xcode::XcodeParser,
         &generic::GenericParser,
     ]
 }
