@@ -81,6 +81,8 @@ ctxbuf install --target claude              # MCP + advisory permission-safe hoo
 # targets: claude | codex | gemini | omp
 ```
 
+Manual hook config examples (Unix + Windows): [docs/hooks.md](docs/hooks.md)
+
 ### Run the Loss & Recall eval ledger
 
 ```sh
