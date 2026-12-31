@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-31
+
+### Fixed
+- **Reserve pytest failure summary slots inside the 120-line preview (`#36` by `@liufei53434-ai`):** keep late `FAILED`/`ERROR` summary IDs visible without reordering when long tracebacks fill the tee-filter preview, print singular/plural omission notices, and add 2 regression tests (`src/tee_filter.rs`, `tests/test_tee_filter.rs`).
+
+### Added
+- **Pandas pytest failure-recall benchmark (`#37` by `@liufei53434-ai`, closes `#31`):** `docs/benchmarks/pandas-pytest.md` recording a reproducible 9.27 MB pandas 2.3.3 pytest log (`76/76` parser recall, `34/76 -> 76/76` tee-filter preview recall after `#36`, exact SHA-256, and honest caveats).
+
 ## [0.3.2] - 2026-12-30
 
 ### Added

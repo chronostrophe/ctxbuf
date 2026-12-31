@@ -3,7 +3,7 @@
 [![crates.io](https://img.shields.io/crates/v/ctxbuf.svg)](https://crates.io/crates/ctxbuf)
 [![docs.rs](https://docs.rs/ctxbuf/badge.svg)](https://docs.rs/ctxbuf)
 [![Glama score](https://glama.ai/mcp/servers/chronostrophe/ctxbuf/badges/score.svg)](https://glama.ai/mcp/servers/chronostrophe/ctxbuf)
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-v0.3.2-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.chronostrophe/ctxbuf)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-v0.3.3-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.chronostrophe/ctxbuf)
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/ctxbuf/)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-chronostrophe-ctxbuf-d9a4fcc7/badge.svg)](https://www.tensorblock.co/mcp/servers/github-chronostrophe-ctxbuf-d9a4fcc7)
