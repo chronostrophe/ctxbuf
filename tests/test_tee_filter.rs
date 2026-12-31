@@ -36,3 +36,30 @@ fn test_tee_filter_handles_tsc_and_preserves_unparsed_nonzero_tail() {
     assert!(crash_masked.contains("UNPARSED FAILURE (exit 139)"));
     assert!(crash_masked.contains("segfault in custom runner before banner"));
 }
+
+#[test]
+fn pytest_preserves_late_failure_ids_when_tracebacks_fill_the_preview() {
+    let mut raw = "E   AssertionError: values are different\n".repeat(120);
+    raw.push_str("FAILED test_a.py::test_late - AssertionError\n");
+    raw.push_str("ERROR test_b.py::test_setup - ValueError\n");
+    let masked = mask_command_output_with_exit("pytest", &raw, "pytest.log", Some(1));
+    assert_eq!(masked.matches("E   AssertionError").count(), 118);
+    assert!(masked.contains("FAILED test_a.py::test_late"));
+    assert!(masked.contains("ERROR test_b.py::test_setup"));
+    assert!(masked.contains("omitted 2 matching lines"));
+}
+
+#[test]
+fn pytest_bounds_a_summary_that_exceeds_the_preview() {
+    let mut raw = String::new();
+    for i in 0..121 {
+        raw.push_str(&format!(
+            "FAILED test_file.py::test_case_{i} - AssertionError\n"
+        ));
+    }
+    let masked = mask_command_output_with_exit("pytest", &raw, "pytest.log", Some(1));
+    assert_eq!(masked.matches("FAILED test_file.py").count(), 120);
+    assert!(masked.contains("test_case_119 "));
+    assert!(!masked.contains("test_case_120 "));
+    assert!(masked.contains("omitted 1 matching line"));
+}
