@@ -1,0 +1,10 @@
+Test Suite 'Selected tests' started at 2026-12-30 12:00:00.000.
+Test Suite 'AppTests.xctest' started at 2026-12-30 12:00:00.005.
+Test Case '-[AppTests.AuthTests testValidToken]' started.
+Test Case '-[AppTests.AuthTests testValidToken]' passed (0.004 seconds).
+Test Case '-[AppTests.AuthTests testExpiredToken]' started.
+/Users/dev/App/Tests/AppTests/AuthTests.swift:28:9: error: XCTAssertEqual failed: ("200") is not equal to ("401")
+Test Case '-[AppTests.AuthTests testExpiredToken]' failed (0.015 seconds).
+Test Suite 'AppTests.xctest' failed at 2026-12-30 12:00:00.025.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 0.020 (0.025) seconds
+** TEST FAILED **

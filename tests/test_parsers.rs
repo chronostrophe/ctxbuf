@@ -361,3 +361,55 @@ fn jvm_build_success_with_nonzero_exit_is_never_false_green() {
     assert!(report.diagnostics.is_empty());
     assert!(report.unparsed_failure);
 }
+
+#[test]
+fn xcode_failing_test_run_reports_test_failure_and_assertion_error() {
+    let log = include_str!("fixtures/parsers/xcode/failing.log");
+    let report = parse_log_text(log, Some(65));
+    assert_eq!(report.parser, "xcode");
+    assert!(!report.unparsed_failure);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("TEST_FAILURE")
+                && d.location.as_deref() == Some("-[AppTests.AuthTests testExpiredToken]"))
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("TEST_FAILED"))
+    );
+    assert!(report.diagnostics.iter().all(|d| !d.is_setup_error));
+}
+
+#[test]
+fn xcode_build_and_signing_failure_is_setup_error() {
+    let log = include_str!("fixtures/parsers/xcode/setup_failure.log");
+    let report = parse_log_text(log, Some(65));
+    assert_eq!(report.parser, "xcode");
+    assert!(!report.unparsed_failure);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("COMPILER_ERROR") && d.is_setup_error)
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("SIGNING_ERROR") && d.is_setup_error)
+    );
+}
+
+#[test]
+fn xcode_build_failed_marker_alone_is_setup_error() {
+    let log = "Command line invocation:\n    xcodebuild test -scheme App\n** BUILD FAILED **\n";
+    let report = parse_log_text(log, Some(65));
+    assert_eq!(report.parser, "xcode");
+    assert_eq!(report.diagnostics.len(), 1);
+    assert_eq!(report.diagnostics[0].code.as_deref(), Some("BUILD_FAILED"));
+    assert!(report.diagnostics[0].is_setup_error);
+}
