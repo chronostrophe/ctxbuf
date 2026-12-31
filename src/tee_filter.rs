@@ -6,6 +6,7 @@ use std::path::Path;
 
 pub const TEE_PASS_THROUGH_BYTES: usize = 4096;
 const UNPARSED_FAILURE_TAIL_LINES: usize = 25;
+const PREVIEW_LINES: usize = 120;
 
 pub fn detect_profile(cmd: &[String]) -> &'static str {
     let joined = cmd.join(" ").to_ascii_lowercase();
@@ -243,9 +244,33 @@ pub fn mask_command_output_with_exit(
         }
     }
 
+    let omitted = if prof == "pytest" && kept.len() > PREVIEW_LINES {
+        // Reserve space for pytest's late summary without reordering the preview.
+        let summary = |line: &str| {
+            let line = line.trim_start();
+            line.starts_with("FAILED ") || line.starts_with("ERROR ")
+        };
+        let ids = kept.iter().filter(|line| summary(line)).count();
+        let mut context = PREVIEW_LINES.saturating_sub(ids);
+        let omitted = kept.len() - PREVIEW_LINES;
+        kept.retain(|line| {
+            if summary(line) {
+                true
+            } else if context > 0 {
+                context -= 1;
+                true
+            } else {
+                false
+            }
+        });
+        omitted
+    } else {
+        0
+    };
+
     // Profile matches include progress and counters like "PASS (0) FAIL (0)".
     // Check only the lines that will actually survive the output limit.
-    kept.truncate(120);
+    kept.truncate(PREVIEW_LINES);
     let mut out = String::new();
     if let Some(code) = failure
         && (kept.is_empty() || parse_log_text(&kept.join("\n"), exit_code).unparsed_failure)
@@ -272,6 +297,12 @@ pub fn mask_command_output_with_exit(
         if skipped_ok > 0 {
             out.push_str(&format!(
                 "[tee-filter: collapsed {skipped_ok} passing/noise lines]\n"
+            ));
+        }
+        if omitted > 0 {
+            let suffix = if omitted == 1 { "" } else { "s" };
+            out.push_str(&format!(
+                "[tee-filter: omitted {omitted} matching line{suffix} from the preview]\n"
             ));
         }
         for l in kept {
