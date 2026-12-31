@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-31
+
+### Added
+- **`xcodebuild` / `swift test` diagnostic parser** (`src/parsers/xcode.rs`) with failing and setup-failure fixtures (#32, #38 — thanks @semih-aydin!).
+
+### Documentation
+- **Cross-OS manual hook examples** (`docs/hooks.md`) covering Unix and Windows PowerShell configs for Claude Code, Codex CLI, and Gemini CLI, verified against `src/adapters.rs` (#20, #39 — thanks @ssmurfgg04-gif!).
+
 ## [0.3.3] - 2026-12-31
 
 ### Fixed

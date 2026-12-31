@@ -1,6 +1,6 @@
 {
   "name": "ctxbuf-readonly",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Zero-exec, zero-SSRF, zero-delete ctxbuf MCP server (--profile readonly: ctx_search, ctx_resume, ctx_stats, ctx_doctor + ctxbuf:// resources).",
   "author": {
     "name": "chronostrophe",
