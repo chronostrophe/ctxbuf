@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - **5-target prebuilt release matrix** (`.github/workflows/release.yml`): added native `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`) and `x86_64-apple-darwin` (`macos-15-intel`) archives alongside Linux x86_64, macOS ARM64, and Windows x86_64.
-- **Public roadmap (`ROADMAP.md`):** Horizons A–E (`v0.3.5` → `v1.0.0`) grounded in prefix-cache physics, observation masking, content-addressed dedup, online template mining, taint/Spotlighting security, systemic flakiness clustering, and execution-proof receipts.
+- **Public roadmap (`ROADMAP.md`):** high-level project direction, core commitments, and open contributor links.
 
 ### Documentation
 - **Refreshed `README.md`:** logo hero header, category positioning, concise comparison matrix, roadmap link, and evergreen demo alt text; added contributor credit for `@semih-aydin` (`#38`) and `@ssmurfgg04-gif` (`#39`).

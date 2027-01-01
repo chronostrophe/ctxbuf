@@ -67,9 +67,9 @@ command / log / file / URL
 
 ## Roadmap
 
-We're building `ctxbuf` into the **flight data recorder, evidence kernel, and cache-aware ACI for software execution** — from 5-target releases and `ctxbuf_*` zero-collision naming (`v0.3.x`), through `.ctxbuf` replay bundles, execution-proof receipts (`in-toto` / DSSE), and a zero-lie GitHub Action (`v0.4.x–v0.5.0`), to FastCDC dedup, Drain3 log mining, systemic flakiness clustering, and taint/Spotlighting firewalls (`v0.6.x+`).
+Our focus moves from zero-Cargo installers, broader client compatibility, and expanded benchmarks toward portable run artifacts, tighter CI integration, smarter cross-run diagnostics, and hardened security boundaries — all while keeping the core local-first, permission-safe, and MIT-licensed.
 
-Read the full evidence-backed plan in **[ROADMAP.md](ROADMAP.md)**.
+See **[ROADMAP.md](ROADMAP.md)** for the high-level direction and open issues to contribute to.
 
 ## Quickstart
 
