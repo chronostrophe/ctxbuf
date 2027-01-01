@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.5] - 2027-01-01
+
+### Added
+- **5-target prebuilt release matrix** (`.github/workflows/release.yml`): added native `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`) and `x86_64-apple-darwin` (`macos-15-intel`) archives alongside Linux x86_64, macOS ARM64, and Windows x86_64.
+- **Public roadmap (`ROADMAP.md`):** Horizons A–E (`v0.3.5` → `v1.0.0`) grounded in prefix-cache physics, observation masking, content-addressed dedup, online template mining, taint/Spotlighting security, systemic flakiness clustering, and execution-proof receipts.
+
+### Documentation
+- **Refreshed `README.md`:** logo hero header, category positioning, concise comparison matrix, roadmap link, and evergreen demo alt text; added contributor credit for `@semih-aydin` (`#38`) and `@ssmurfgg04-gif` (`#39`).
+- Updated GitHub repository homepage (`https://crates.io/crates/ctxbuf`) and discovery topics.
+
 ## [0.3.4] - 2026-12-31
 
 ### Added

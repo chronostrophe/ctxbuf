@@ -1,7 +1,7 @@
 {
   "name": "ctxbuf-readonly",
   "displayName": "ctxbuf (Readonly)",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Zero-exec, zero-SSRF, zero-delete local context buffer for AI coding agents (--profile readonly: ctx_search, ctx_resume, ctx_stats, ctx_doctor, and ctxbuf:// resources).",
   "logo": "assets/logo.png",
   "author": {

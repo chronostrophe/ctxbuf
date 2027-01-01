@@ -1,16 +1,29 @@
-# ctxbuf
-
-[![crates.io](https://img.shields.io/crates/v/ctxbuf.svg)](https://crates.io/crates/ctxbuf)
-[![docs.rs](https://docs.rs/ctxbuf/badge.svg)](https://docs.rs/ctxbuf)
-[![Glama score](https://glama.ai/mcp/servers/chronostrophe/ctxbuf/badges/score.svg)](https://glama.ai/mcp/servers/chronostrophe/ctxbuf)
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-v0.3.4-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.chronostrophe/ctxbuf)
-[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/ctxbuf/)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-chronostrophe-ctxbuf-d9a4fcc7/badge.svg)](https://www.tensorblock.co/mcp/servers/github-chronostrophe-ctxbuf-d9a4fcc7)
-[![Listed in Awesome MCP Servers](https://sagargupta.online/awesome-mcp-servers/badge.svg)](https://github.com/Sagargupta16/awesome-mcp-servers)
-
-
-A **lossless, permission-safe, zero-lie** local context buffer for AI coding agents.
+<div align="center">
+  <img src="assets/logo.png" alt="ctxbuf logo" width="84" height="84" />
+  <h1>ctxbuf</h1>
+  <p><strong>The lossless, permission-safe, zero-lie local execution buffer for AI coding agents.</strong></p>
+  <p>
+    <a href="https://crates.io/crates/ctxbuf"><img src="https://img.shields.io/crates/v/ctxbuf.svg" alt="crates.io" /></a>
+    <a href="https://docs.rs/ctxbuf"><img src="https://docs.rs/ctxbuf/badge.svg" alt="docs.rs" /></a>
+    <a href="https://glama.ai/mcp/servers/chronostrophe/ctxbuf"><img src="https://glama.ai/mcp/servers/chronostrophe/ctxbuf/badges/score.svg" alt="Glama score" /></a>
+    <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.chronostrophe/ctxbuf"><img src="https://img.shields.io/badge/MCP%20Registry-v0.3.5-blue" alt="MCP Registry" /></a>
+    <a href="https://rustyard.store/apps/ctxbuf/"><img src="https://rustyard.store/badge.svg" alt="Listed on Rustyard" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+  </p>
+  <p>
+    <a href="https://www.tensorblock.co/mcp/servers/github-chronostrophe-ctxbuf-d9a4fcc7"><img src="https://mcp-index.tensorblock.co/v1/servers/github-chronostrophe-ctxbuf-d9a4fcc7/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
+    <a href="https://github.com/Sagargupta16/awesome-mcp-servers"><img src="https://sagargupta.online/awesome-mcp-servers/badge.svg" alt="Listed in Awesome MCP Servers" /></a>
+    <a href="https://www.codetriage.com/chronostrophe/ctxbuf"><img src="https://www.codetriage.com/chronostrophe/ctxbuf/badges/users.svg" alt="CodeTriage" /></a>
+  </p>
+  <p>
+    <a href="#quickstart">Quickstart</a> ·
+    <a href="#why-ctxbuf">Why ctxbuf?</a> ·
+    <a href="#plugins--marketplaces">Plugins</a> ·
+    <a href="ROADMAP.md">Roadmap</a> ·
+    <a href="docs/hooks.md">Hooks Guide</a> ·
+    <a href="#contributing">Contribute</a>
+  </p>
+</div>
 
 `ctxbuf` sits between noisy shell commands, huge logs, source trees, and your
 agent's context window. Instead of dumping 50,000 lines straight into a prompt
@@ -38,7 +51,25 @@ command / log / file / URL
         └── bounded slice (<= 8.8 KB) ──► Claude Code / Codex / Gemini / any MCP client
 ```
 
-![ctxbuf v0.3.0 demo: zero-lie Jest setup crash capture, SARIF 2.1.0, honest Loss & Recall eval ledger, and readonly MCP profile](assets/demo.gif)
+![ctxbuf demo: zero-lie Jest setup crash capture, SARIF 2.1.0, honest Loss & Recall eval ledger, and readonly MCP profile](assets/demo.gif)
+
+### How `ctxbuf` Compares
+
+| Property | Naive Tail / Truncate | Regex Log Proxies | Sandbox MCP Servers | **`ctxbuf`** |
+| :--- | :---: | :---: | :---: | :---: |
+| License | N/A | Varies (MIT) | Some non-OSI (Elastic-2.0) | **Pure MIT** |
+| Non-zero exit false-green risk | High | Possible on unknown runners | Partial | **Impossible** (`unparsed_failure` + tail) |
+| Full raw log recoverable locally | No | Limited FIFO | Yes (SQLite) | **Yes** (SQLite WAL + `zstd` + FTS5) |
+| Prefix-cache friendly pointers | N/A | Can mutate prefixes | Large startup schemas | **Immutable `ctxbuf://` URIs** |
+| Advisory fail-open hooks | N/A | Can auto-allow commands | Heavy hook latency risk | **Never emits `allow`** |
+| Readonly zero-exec MCP profile | No | No | No | **Yes** (`--profile readonly`) |
+| Single static Rust binary (Win/Linux/macOS) | N/A | Yes | Often Node/Python | **Yes** (5 release targets) |
+
+## Roadmap
+
+We're building `ctxbuf` into the **flight data recorder, evidence kernel, and cache-aware ACI for software execution** — from 5-target releases and `ctxbuf_*` zero-collision naming (`v0.3.x`), through `.ctxbuf` replay bundles, execution-proof receipts (`in-toto` / DSSE), and a zero-lie GitHub Action (`v0.4.x–v0.5.0`), to FastCDC dedup, Drain3 log mining, systemic flakiness clustering, and taint/Spotlighting firewalls (`v0.6.x+`).
+
+Read the full evidence-backed plan in **[ROADMAP.md](ROADMAP.md)**.
 
 ## Quickstart
 
@@ -159,7 +190,9 @@ Contributions are welcome — open [`good first issue`](https://github.com/chron
 
 - **@Prabhhx07** — `NO_COLOR`/TTY detection (`#21`), synthetic redaction tests (`#22`), `--json` CLI output (`#24`), `CTXBUF_HOME`/`--home` store override (`#25`), `dotnet` parser (`#34`), and Maven/Gradle `jvm` parser (`#35`)
 - **@SuNeK9** — zero-lie non-zero exit fuzz/regression suite and `tee_filter`/`parse_log_text` fixes (`#33`)
-- **@liufei53434-ai** — real-world 9.27 MB pandas pytest log benchmark and preview recall finding (`#31`)
+- **@liufei53434-ai** — real-world 9.27 MB pandas pytest log benchmark (`#31`, `#37`) and pytest preview recall fix (`#36`)
+- **@semih-aydin** — `xcodebuild` / `swift test` diagnostic parser and fixtures (`#32`, `#38`)
+- **@ssmurfgg04-gif** — cross-OS manual hook configuration guide (`#20`, `#39`)
 
 *(Merged code, test, docs, and packaging PRs are credited here and in [CHANGELOG.md](CHANGELOG.md). Reciprocal directory badge PR `#23` by `@wilsonccccc` is noted separately in `CHANGELOG.md`.)*
 
